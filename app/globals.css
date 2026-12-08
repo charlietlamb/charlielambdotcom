@@ -13,6 +13,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.4s;
@@ -24,14 +28,20 @@
   }
 }
 
-@keyframes contribution-cell-enter {
+@keyframes contribution-fill {
   from {
     fill: var(--accent);
   }
 }
 
-.contribution-cell-enter {
-  animation: contribution-cell-enter 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+.contribution-cell {
+  animation: contribution-fill 320ms var(--ease-out-strong) backwards;
+  transition: fill 900ms var(--ease-out-strong);
+}
+
+.contribution-cell[data-hot] {
+  fill: var(--foreground);
+  transition-duration: 0ms;
 }
 
 .skeleton-shimmer {
@@ -88,7 +98,7 @@ body:has([data-background-tint]:focus-visible) .tool-background-overlay {
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer,
-  .contribution-cell-enter {
+  .contribution-cell {
     animation: none;
   }
 }
