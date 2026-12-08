@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <ShellSwitch>
       <script>{SHELL_BOOT_SCRIPT}</script>
-      <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(2rem,6dvh,3.5rem)] sm:pt-[max(2rem,calc(50dvh-var(--section-gap)*1.5-277px))]">
+      <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(2rem,6dvh,3.5rem)] sm:justify-center">
         <Header />
         <Projects />
         <Writing />
