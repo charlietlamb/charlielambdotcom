@@ -20,6 +20,17 @@ declare global {
   }
 }
 
+export function switchTheme(
+  setTheme: (theme: string) => void,
+  theme: "light" | "dark",
+) {
+  if (!document.startViewTransition) {
+    setTheme(theme);
+    return;
+  }
+  document.startViewTransition(() => setTheme(theme));
+}
+
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -40,16 +51,8 @@ export function ThemeToggle() {
     );
   }
 
-  const toggleTheme = () => {
-    if (!document.startViewTransition) {
-      setTheme(resolvedTheme === "dark" ? "light" : "dark");
-      return;
-    }
-
-    document.startViewTransition(() => {
-      setTheme(resolvedTheme === "dark" ? "light" : "dark");
-    });
-  };
+  const toggleTheme = () =>
+    switchTheme(setTheme, resolvedTheme === "dark" ? "light" : "dark");
 
   return (
     <button

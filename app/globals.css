@@ -92,3 +92,7 @@ body:has([data-background-tint]:focus-visible) .tool-background-overlay {
     animation: none;
   }
 }
+
+html[data-shell] [data-shell-view="portfolio"] {
+  display: none;
+}
