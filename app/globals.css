@@ -109,6 +109,44 @@ body:has([data-background-tint]:focus-visible) .tool-background-overlay {
   }
 }
 
+.page-turn-handle {
+  right: 0;
+  bottom: 0;
+}
+
+html[data-ultramarine] .page-turn-handle {
+  inset: 0 auto auto 0;
+}
+
+.page-turn-layer {
+  clip-path: polygon(0 0, 0 0, 0 0);
+}
+
+[data-theme-preview] *,
+html[data-theme-switching] * {
+  animation: none;
+  transition: none;
+}
+
 html[data-shell] [data-shell-view="portfolio"] {
   display: none;
+}
+
+.ultramarine-view {
+  display: none;
+}
+
+html[data-ultramarine] .ultramarine-view,
+[data-theme-preview="ultramarine"] .ultramarine-view {
+  display: block;
+}
+
+html[data-ultramarine] .portfolio-view,
+[data-theme-preview="ultramarine"] .portfolio-view,
+html[data-ultramarine] [data-theme-preview="normal"] .ultramarine-view {
+  display: none;
+}
+
+html[data-ultramarine] [data-theme-preview="normal"] .portfolio-view {
+  display: flex;
 }

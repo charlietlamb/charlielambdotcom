@@ -1,4 +1,5 @@
-:root {
+:root,
+html:not(.dark) [data-theme-preview="normal"] {
   /* Base surfaces - cool blue tint matching dark mode's hue */
   --background: oklch(0.995 0.002 260);
   --foreground: oklch(0.2 0.008 260);
@@ -61,7 +62,8 @@
   --contrib-4: oklch(0.3 0.008 260);
 }
 
-.dark {
+.dark,
+.dark [data-theme-preview="normal"] {
   /* Base surfaces - refined elevation scale with 0.02 steps */
   --background: oklch(0.14 0.006 260);
   --foreground: oklch(0.9 0.004 260);
@@ -124,7 +126,8 @@
   --contrib-4: oklch(0.88 0.004 260);
 }
 
-html[data-ultramarine]:not(.dark) {
+html[data-ultramarine]:not(.dark),
+html:not(.dark) [data-theme-preview="ultramarine"] {
   color-scheme: light;
 
   --background: #fff;
@@ -159,7 +162,8 @@ html[data-ultramarine]:not(.dark) {
   --contrib-4: var(--ultramarine);
 }
 
-html[data-ultramarine].dark {
+html[data-ultramarine].dark,
+.dark [data-theme-preview="ultramarine"] {
   color-scheme: dark;
 
   --background: var(--ultramarine);
@@ -199,7 +203,7 @@ html {
 }
 
 html[data-ultramarine]:not(.dark) {
-  --page-under: oklch(0.995 0.002 260);
+  --page-under: oklch(0.2 0.008 260);
 }
 
 html[data-ultramarine].dark {

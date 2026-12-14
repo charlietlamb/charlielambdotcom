@@ -1,10 +1,11 @@
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/ssr";
 import { Contributions } from "@/components/contributions";
 import { Header } from "@/components/header";
-import { PageCorner } from "@/components/page-corner";
+import { PageTurn } from "@/components/page-turn";
 import { Projects } from "@/components/projects";
 import { ShellSwitch } from "@/components/shell/shell-switch";
 import { Socials } from "@/components/socials";
+import { UltramarinePage } from "@/components/ultramarine-page";
 import { Writing } from "@/components/writing";
 import { SHELL_BOOT_SCRIPT } from "@/lib/shell/mode";
 
@@ -12,7 +13,7 @@ export default function Home() {
   return (
     <ShellSwitch>
       <script>{SHELL_BOOT_SCRIPT}</script>
-      <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(2rem,6dvh,3.5rem)] sm:justify-center">
+      <div className="portfolio-view mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(2rem,6dvh,3.5rem)] sm:justify-center">
         <Header />
         <Projects />
         <Writing />
@@ -35,7 +36,10 @@ export default function Home() {
           <Socials />
         </footer>
       </div>
-      <PageCorner />
+      <div className="ultramarine-view">
+        <UltramarinePage />
+      </div>
+      <PageTurn />
     </ShellSwitch>
   );
 }
