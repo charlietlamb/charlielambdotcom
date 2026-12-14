@@ -6,6 +6,8 @@ type PixelTransitionOptions = {
   origin: Origin;
   timing: Timing;
   onCovered: () => void;
+  color?: string;
+  softness?: number;
 };
 
 type Cell = { x: number; y: number; threshold: number };
@@ -13,6 +15,8 @@ type Cell = { x: number; y: number; threshold: number };
 const CELL = 8;
 const DIRECTION = 0.55;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+const ALPHA_LEVELS = 12;
 
 export const PIXEL_TIMING: Timing = { cover: 240, reveal: 280 };
 
@@ -87,6 +91,8 @@ export async function playPixelTransition({
   origin,
   timing,
   onCovered,
+  color,
+  softness = 0,
 }: PixelTransitionOptions) {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -101,9 +107,37 @@ export async function playPixelTransition({
 
   document.body.append(canvas);
   context.scale(ratio, ratio);
-  context.fillStyle = getComputedStyle(document.body).backgroundColor;
+  context.fillStyle = color ?? getComputedStyle(document.body).backgroundColor;
 
   const cells = buildCells(width, height, origin);
+
+  const paintHard = (progress: number, covering: boolean) => {
+    for (const cell of cells) {
+      const passed = cell.threshold < progress;
+      if (passed === covering) context.fillRect(cell.x, cell.y, CELL, CELL);
+    }
+  };
+
+  const paintSoft = (progress: number, covering: boolean) => {
+    const levels = Array.from({ length: ALPHA_LEVELS + 1 }, () => new Path2D());
+    const sweep = progress * (1 + softness);
+    for (const cell of cells) {
+      const local = Math.min(
+        Math.max((sweep - cell.threshold) / softness, 0),
+        1,
+      );
+      const eased = local * local * (3 - 2 * local);
+      const alpha = covering ? eased : 1 - eased;
+      const level = Math.round(alpha * ALPHA_LEVELS);
+      if (level > 0) levels[level].rect(cell.x, cell.y, CELL, CELL);
+    }
+    levels.forEach((path, level) => {
+      if (level === 0) return;
+      context.globalAlpha = level / ALPHA_LEVELS;
+      context.fill(path);
+    });
+    context.globalAlpha = 1;
+  };
 
   const phase = async (duration: number, covering: boolean) => {
     const start = await nextFrame();
@@ -111,10 +145,8 @@ export async function playPixelTransition({
     while (now - start < duration) {
       const progress = EASE_IN_OUT((now - start) / duration);
       context.clearRect(0, 0, width, height);
-      for (const cell of cells) {
-        const passed = cell.threshold < progress;
-        if (passed === covering) context.fillRect(cell.x, cell.y, CELL, CELL);
-      }
+      if (softness > 0) paintSoft(progress, covering);
+      else paintHard(progress, covering);
       now = await nextFrame();
     }
   };

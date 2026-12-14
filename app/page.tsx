@@ -1,6 +1,7 @@
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/ssr";
 import { Contributions } from "@/components/contributions";
 import { Header } from "@/components/header";
+import { PageCorner } from "@/components/page-corner";
 import { Projects } from "@/components/projects";
 import { ShellSwitch } from "@/components/shell/shell-switch";
 import { Socials } from "@/components/socials";
@@ -34,6 +35,7 @@ export default function Home() {
           <Socials />
         </footer>
       </div>
+      <PageCorner />
     </ShellSwitch>
   );
 }

@@ -124,6 +124,93 @@
   --contrib-4: oklch(0.88 0.004 260);
 }
 
+html[data-ultramarine]:not(.dark) {
+  color-scheme: light;
+
+  --background: #fff;
+  --foreground: var(--ultramarine);
+  --card: #fff;
+  --card-foreground: var(--ultramarine);
+  --popover: #fff;
+  --popover-foreground: var(--ultramarine);
+
+  --primary: var(--ultramarine);
+  --primary-foreground: #fff;
+
+  --secondary: color-mix(in srgb, var(--ultramarine) 6%, #fff);
+  --secondary-foreground: var(--ultramarine);
+
+  --muted: color-mix(in srgb, var(--ultramarine) 6%, #fff);
+  --muted-foreground: color-mix(in srgb, var(--ultramarine) 72%, #fff);
+
+  --accent: color-mix(in srgb, var(--ultramarine) 6%, #fff);
+  --accent-foreground: var(--ultramarine);
+
+  --destructive: var(--ultramarine);
+
+  --border: color-mix(in srgb, var(--ultramarine) 18%, #fff);
+  --input: color-mix(in srgb, var(--ultramarine) 6%, #fff);
+  --ring: var(--ultramarine);
+
+  --contrib-0: color-mix(in srgb, var(--ultramarine) 7%, #fff);
+  --contrib-1: color-mix(in srgb, var(--ultramarine) 24%, #fff);
+  --contrib-2: color-mix(in srgb, var(--ultramarine) 46%, #fff);
+  --contrib-3: color-mix(in srgb, var(--ultramarine) 72%, #fff);
+  --contrib-4: var(--ultramarine);
+}
+
+html[data-ultramarine].dark {
+  color-scheme: dark;
+
+  --background: var(--ultramarine);
+  --foreground: #fff;
+  --card: var(--ultramarine);
+  --card-foreground: #fff;
+  --popover: var(--ultramarine);
+  --popover-foreground: #fff;
+
+  --primary: #fff;
+  --primary-foreground: var(--ultramarine);
+
+  --secondary: color-mix(in srgb, #fff 10%, var(--ultramarine));
+  --secondary-foreground: #fff;
+
+  --muted: color-mix(in srgb, #fff 10%, var(--ultramarine));
+  --muted-foreground: color-mix(in srgb, #fff 76%, var(--ultramarine));
+
+  --accent: color-mix(in srgb, #fff 10%, var(--ultramarine));
+  --accent-foreground: #fff;
+
+  --destructive: #fff;
+
+  --border: color-mix(in srgb, #fff 22%, var(--ultramarine));
+  --input: color-mix(in srgb, #fff 10%, var(--ultramarine));
+  --ring: #fff;
+
+  --contrib-0: color-mix(in srgb, #fff 10%, var(--ultramarine));
+  --contrib-1: color-mix(in srgb, #fff 28%, var(--ultramarine));
+  --contrib-2: color-mix(in srgb, #fff 50%, var(--ultramarine));
+  --contrib-3: color-mix(in srgb, #fff 76%, var(--ultramarine));
+  --contrib-4: #fff;
+}
+
+html {
+  --page-under: var(--ultramarine);
+}
+
+html[data-ultramarine]:not(.dark) {
+  --page-under: oklch(0.995 0.002 260);
+}
+
+html[data-ultramarine].dark {
+  --page-under: oklch(0.14 0.006 260);
+}
+
+html[data-ultramarine] ::selection {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
