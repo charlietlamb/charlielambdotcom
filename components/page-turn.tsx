@@ -19,8 +19,8 @@ type Gesture = {
   speed: number;
 };
 
-const FOLD = { rest: 36, hover: 48, press: 56 };
-const HIT_SIZE = 64;
+const FOLD = { rest: 20, hover: 28, press: 34 };
+const HIT_SIZE = 40;
 const SPRING = {
   follow: { stiffness: 900, damping: 60 },
   settle: { stiffness: 380, damping: 39 },
@@ -247,7 +247,7 @@ export function PageTurn() {
       state.velocity = { x: 0, y: 0 };
     }
     const covered = render();
-    if (state.turning && covered) {
+    if (state.turning && (covered || resting)) {
       state.frame = 0;
       finishTurn();
       return;
@@ -329,11 +329,20 @@ export function PageTurn() {
       previewRef.current.replaceChildren();
       if (state.hovered) buildPreview(previewRef.current);
     };
+    const abandonGesture = () => {
+      if (!state.gesture) return;
+      state.gesture = null;
+      state.hovered = false;
+      refresh();
+      previewRef.current?.replaceChildren();
+    };
     window.addEventListener("resize", refresh);
     window.addEventListener("scroll", realign, { passive: true });
+    window.addEventListener("blur", abandonGesture);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", refresh);
+      window.removeEventListener("blur", abandonGesture);
       window.removeEventListener("scroll", realign);
       cancelAnimationFrame(state.frame);
       cancelAnimationFrame(idleFrame);
@@ -448,6 +457,7 @@ export function PageTurn() {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
+        onLostPointerCapture={onPointerUp}
         style={{ width: HIT_SIZE, height: HIT_SIZE }}
         className="page-turn-handle fixed z-50 cursor-grab touch-none outline-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-foreground/40 active:cursor-grabbing"
       />
