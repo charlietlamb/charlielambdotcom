@@ -150,3 +150,15 @@ html[data-ultramarine] [data-theme-preview="normal"] .ultramarine-view {
 html[data-ultramarine] [data-theme-preview="normal"] .portfolio-view {
   display: flex;
 }
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent)
+    transparent;
+  scrollbar-gutter: stable;
+}
+
+html:hover {
+  scrollbar-color: color-mix(in srgb, var(--foreground) 32%, transparent)
+    transparent;
+}
