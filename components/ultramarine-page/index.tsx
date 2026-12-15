@@ -8,8 +8,16 @@ export function UltramarinePage() {
   const [failed, setFailed] = useState(false);
   const active = useUltramarine();
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("effect") === "skyline")
-      setUltramarine(true);
+    // Clear the preference left by older versions.
+    try {
+      localStorage.removeItem("ultramarine");
+    } catch {}
+    const reset = () => setUltramarine(false);
+    window.addEventListener("pagehide", reset);
+    return () => {
+      window.removeEventListener("pagehide", reset);
+      reset();
+    };
   }, []);
   useEffect(() => {
     const canvas = ref.current;

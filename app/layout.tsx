@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { metadata } from "@/app/metadata";
 import { JsonLd } from "@/components/json-ld";
 import { ThemeProvider } from "@/components/theme-provider";
-import { ULTRAMARINE_BOOT_SCRIPT } from "@/lib/ultramarine-boot";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,7 +32,6 @@ export default function RootLayout({
             process.env.NEXT_PUBLIC_SITE_URL || "https://charlielamb.com"
           }
         />
-        <script>{ULTRAMARINE_BOOT_SCRIPT}</script>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
         </ThemeProvider>
