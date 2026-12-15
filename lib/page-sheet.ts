@@ -19,8 +19,8 @@ const sheet = {
 
 export function prepareSheet(canvas: HTMLCanvasElement) {
   sheet.colours = readSheetColours(canvas);
-  const columns = Math.ceil(window.innerWidth / PIXEL);
-  const rows = Math.ceil(window.innerHeight / PIXEL);
+  const columns = Math.ceil(document.documentElement.clientWidth / PIXEL);
+  const rows = Math.ceil(document.documentElement.clientHeight / PIXEL);
   if (columns === sheet.columns && rows === sheet.rows && sheet.image) return;
   sheet.columns = columns;
   sheet.rows = rows;
@@ -61,8 +61,8 @@ export function printSheet(
   const normal = { x: along.x / length, y: along.y / length };
   const crease = { x: (corner.x + tip.x) / 2, y: (corner.y + tip.y) / 2 };
   const reach = length / 2;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const width = document.documentElement.clientWidth;
+  const height = document.documentElement.clientHeight;
   const pattern = halftoneWave;
   pattern.prepare?.(time);
   const { minColumn, maxColumn, minRow, maxRow } = pixelBounds(flap);

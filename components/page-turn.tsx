@@ -36,7 +36,10 @@ function prefersReducedMotion() {
 }
 
 function viewport() {
-  return { width: window.innerWidth, height: window.innerHeight };
+  return {
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  };
 }
 
 function corner(): Point {
@@ -336,11 +339,14 @@ export function PageTurn() {
       refresh();
       previewRef.current?.replaceChildren();
     };
+    const viewport = new ResizeObserver(refresh);
+    viewport.observe(document.documentElement);
     window.addEventListener("resize", refresh);
     window.addEventListener("scroll", realign, { passive: true });
     window.addEventListener("blur", abandonGesture);
     return () => {
       observer.disconnect();
+      viewport.disconnect();
       window.removeEventListener("resize", refresh);
       window.removeEventListener("blur", abandonGesture);
       window.removeEventListener("scroll", realign);
