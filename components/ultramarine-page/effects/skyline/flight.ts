@@ -149,7 +149,6 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
-      gl.uniform2f(resolution, width, height);
     }
     yaw += axis("ArrowRight", "ArrowLeft") * dt * 2.45;
     pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * dt * 1.9, -1.45, 1.45);
@@ -175,6 +174,7 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     const streaks = reduced.matches ? 0 : rush * 0.32 + boost * 0.68;
     if (!reduced.matches) elapsed += dt * (1 + streaks * 0.65);
     const focal = Math.min(1.53 * height, 1.58 * width) / (1 + streaks * 0.43);
+    gl.uniform2f(resolution, width, height);
     gl.uniform2f(lens, focal / width, focal / height);
     gl.uniform3f(camera, x, y, z);
     const blur = reduced.matches ? 0 : pace;
