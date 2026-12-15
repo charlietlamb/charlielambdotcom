@@ -191,11 +191,11 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     gl.uniform1i(light, Number(white));
     gl.clearColor(white ? 1 : 18 / 255, white ? 1 : 0, 1, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1i(outline, 1);
-    gl.drawArraysInstanced(gl.LINES, 0, 38, 64);
-    gl.uniform1i(outline, 0);
     gl.uniform1i(stride, spacing);
     gl.drawArraysInstanced(gl.POINTS, 0, (320 * 64) / spacing, 19);
+    gl.uniform1i(outline, 1);
+    gl.drawArraysInstanced(gl.LINES, 0, 162, 64 * 3);
+    gl.uniform1i(outline, 0);
   }
   frame = requestAnimationFrame(draw);
   return () => {

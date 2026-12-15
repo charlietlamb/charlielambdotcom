@@ -15,6 +15,7 @@ mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(float x) {return fract(52.982*fract(x*.06711056));}
 vec2 lot(float id){return vec2(mod(id,8.)-3.5,floor(id/8.)-3.)*60.;}
 float height(float id){return 110.+hash(id*29.3)*101.;}
+float span(float id){return 7.+5.*hash(5.3*id);}
 vec3 wrap(vec3 p){return mod(p-camera+period*.5,period)-period*.5;}
 vec3 view(vec3 d){
   d.zx=turn(-look.x)*d.zx;
@@ -26,32 +27,77 @@ void skyline(float id){
   vec2 block=lot(id);
   vec3 center=wrap(vec3(block.x,60.,block.y));
   float range=length(center);
-  float fade=smoothstep(48.,105.,range)*(1.-smoothstep(152.,234.,range));
+  float fade=smoothstep(24.,66.,range)*(1.-smoothstep(106.,224.,range));
   if(fade==0.)return;
+
   int edge=gl_VertexID/2;
-  float end=float(gl_VertexID%2);
-  const float base=-97.;
-  float roof=base+height(id);
-  float width=7.+6.*hash(5.3*id);
-  float tier=roof-8.-22.*hash(id*7.);
+  int end=gl_VertexID%2;
+  float next=mod(id,8.)==7.?id-7.:id+1.;
+  float roof=height(id)-97.;
+  float width=span(id);
+  float side=mod(id,2.)*2.-1.;
+  float type=mod(id,3.);
+  float tier=roof-(type==0.?48.:12.+type*12.);
   vec3 p;
-  if(edge<16){
-    // Each corner runs up the shaft, across a setback, then around the crown.
-    int stepIndex=edge%4+gl_VertexID%2;
-    vec2 corner=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,1))[edge/4];
-    if(stepIndex==4)corner=vec2(-corner.y,corner.x);
-    p.xz=corner*width*(stepIndex>=2?.62:1.);
-    p.y=float[5](base,tier,tier,roof,roof)[stepIndex];
-    fade*=1.-.48*smoothstep(-32.,32.,dot(center.xz,corner));
-  } else if(edge==16){
-    p=vec3(.32*width,roof+end*(8.+hash(id*13.)*28.),0.);
-  } else {
+  if(edge<32){
+    // Projecting shoulders, recessed crowns and sloping rooflines.
+    int part=edge%8;
+    vec2 corner=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,1))[edge/8];
+    if(part>=5 && end==1)corner=vec2(-corner.y,corner.x);
+    int k=part<5?part+end:part==5?2:part==6?3:5;
+    float top=roof+corner.x*side*(type==1.?6.:0.);
+    float crown=.38+.18*type;
+    p.xz=corner*width*float[6](1.,1.,1.18,1.18,crown,crown)[k];
+    if(k>3)p.x+=side*width*(.85-crown);
+    p.y=float[6](-97.,tier-6.,tier-4.,tier,tier,top)[k];
+    fade*=1.-.92*smoothstep(-14.,36.,dot(center.xz,corner));
+    if(k==0)fade*=.32;
+  } else if(edge<35){
+    float mast=float(edge-32);
+    p=vec3(side*(width*.55-1.25*mast),roof-2.+float(end)*(28.-10.*mast),0.);
+  } else if(edge<59){
+    // A pair of slack cables between the crowns.
+    float u=float((edge-35)%12+end)/12.;
+    float sag=edge<47?10.:14.;
+    p=vec3(60.*u,mix(roof,height(next)-97.,u)*.68-4.*sag*u*(1.-u),0.);
+    fade*=.55;
+  } else if(edge<65){
     if(hash(id*11.)>.46)return;
-    p=vec3(60.*end,hash(id*3.)*39.-34.+3.*float(edge-17),0.);
+    int k=(edge-59)%3+end;
+    float deck=hash(id*3.)*39.-34.;
+    float brace=k==0 || k==3?5.:0.;
+    p=vec3(float[4](width,17.,43.,60.-span(next))[k],deck+(edge<62?-brace:3.),0.);
+  } else if(type==1.) {
+    // Neon sign projecting from the side of the shaft.
+    int i=edge-65;
+    vec2 a=vec2[4](vec2(0,0),vec2(6,0),vec2(6,24),vec2(0,24))[(i+end)%4];
+    if(i>=4){
+      const vec2 strokes[24]=vec2[24](
+        vec2(3,22),vec2(3,21), vec2(1,20),vec2(5,20), vec2(5,20),vec2(1,17),
+        vec2(3,18.5),vec2(3,16), vec2(3,18.5),vec2(5,17),
+        vec2(1,13),vec2(5,13), vec2(4,15),vec2(4,9), vec2(4,9),vec2(3,9),
+        vec2(4,13),vec2(1,10), vec2(1,6),vec2(3,5), vec2(1,2),vec2(4,3), vec2(4,3),vec2(5,6));
+      a=strokes[(i-4)*2+end];
+    }
+    p=vec3(a.x-3.-side*(width+3.),min(35.,tier-9.)+a.y-24.,-width);
+    fade*=i>=4?1.38:.79;
+  } else {
+    // Split light strips running up the two front corners.
+    float lane=edge<73?-1.:1.;
+    float u=(float((edge-65)%8)+float(end)*.83)/8.;
+    p=vec3(lane*(width-.84),mix(tier-7.,-76.,u),-width);
+    fade*=.35+pow(.5+.5*cos(u*9.+time*2.+id+lane),3.);
   }
   vec3 d=view(center+p);
   gl_Position=vec4(d.xy*lens,d.z-2.,d.z);
-  ink=fade*(.18-.09*boost)*smoothstep(-98.,-35.,p.y);
+  ink=fade*(.74-.26*boost);
+  symbol=0.;
+  // One background pixel either side keeps bright particles from erasing the lines.
+  if(gl_InstanceID<128){
+    gl_Position.xy+=vec2(1,-1)*(gl_InstanceID<64?2.:-2.)*d.z/resolution;
+    symbol=-1.;
+    ink*=.72*(1.-boost);
+  }
 }
 
 vec3 city(float id, float strand, float h, float t) {
@@ -115,7 +161,7 @@ void main(){
   gl_Position=vec4(2,2,2,1);
   gl_PointSize=1.;
   float layer=float(gl_InstanceID);
-  if(outline){skyline(layer);return;}
+  if(outline){skyline(mod(layer,64.));return;}
   int id=gl_VertexID*stride;
   float row=float(id/320);
   float k=float(id%320);
@@ -256,7 +302,8 @@ in float ink, symbol;
 in vec2 trail;
 out vec4 color;
 void main(){
-  color=vec4(light?vec3(18./255.,0,1):vec3(1),ink);
+  bool blue=light!=(outline && symbol<0.);
+  color=vec4(blue?vec3(18./255.,0,1):vec3(1),ink);
   if(outline)return;
   vec2 q=gl_PointCoord-.5;
   float len=length(trail);
