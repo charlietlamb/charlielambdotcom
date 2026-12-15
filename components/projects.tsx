@@ -5,7 +5,6 @@ import {
   StarIcon,
   TerminalWindowIcon,
 } from "@phosphor-icons/react/ssr";
-import { AnpordIcon } from "@/components/icons/anpord-icon";
 import { AvazalIcon } from "@/components/icons/avazal-icon";
 import { GitHubIcon } from "@/components/icons/github-icon";
 import { SphynxIcon } from "@/components/icons/sphynx-icon";
@@ -40,16 +39,6 @@ const PROJECTS = [
     ),
   },
   {
-    slug: "anpord",
-    name: "Anpord",
-    description: "Agentic code review",
-    website: "https://github.com/charlietlamb/anpord",
-    public: true,
-    icon: (
-      <AnpordIcon className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
-    ),
-  },
-  {
     slug: "openlogs",
     name: "OpenLogs",
     description: "Give coding agents access to your logs",
@@ -78,9 +67,6 @@ const PROJECTS = [
 ] as const;
 
 const QUERY = `query {
-  anpord: repository(owner: "charlietlamb", name: "anpord") {
-    stargazerCount defaultBranchRef { target { ... on Commit { history { totalCount } } } }
-  }
   sphynx: repository(owner: "charlietlamb", name: "sphynx") {
     stargazerCount defaultBranchRef { target { ... on Commit { history { totalCount } } } }
   }

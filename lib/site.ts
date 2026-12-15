@@ -33,13 +33,6 @@ export const SITE_PROJECTS = [
     repo: "sphynx",
   },
   {
-    slug: "anpord",
-    name: "Anpord",
-    description: "Agentic code review",
-    website: "https://github.com/charlietlamb/anpord",
-    repo: "anpord",
-  },
-  {
     slug: "openlogs",
     name: "OpenLogs",
     description: "Give coding agents access to your logs",

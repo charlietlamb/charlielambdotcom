@@ -13,7 +13,7 @@ export default function Home() {
   return (
     <ShellSwitch>
       <script>{SHELL_BOOT_SCRIPT}</script>
-      <div className="portfolio-view mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(2rem,6dvh,3.5rem)] sm:justify-center">
+      <div className="portfolio-view mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-(--section-gap) px-6 py-8 [--section-gap:clamp(1.75rem,4dvh,2.5rem)] sm:justify-center">
         <Header />
         <Projects />
         <Writing />
