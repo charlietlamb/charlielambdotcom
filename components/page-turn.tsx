@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { prepareSkyline, UltramarinePage } from "@/components/ultramarine-page";
 import { prepareSheet, printSheet } from "@/lib/page-sheet";
 import {
   isUltramarine,
@@ -28,7 +29,12 @@ const SPRING = {
 } satisfies Record<string, Spring>;
 const REST_EPSILON = 0.05;
 const TAP_SLOP = 4;
-const COMMIT = { progress: 0.28, flickSpeed: 0.5, flickProgress: 0.06 };
+const COMMIT = {
+  progress: 0.28,
+  flickSpeed: 0.5,
+  flickProgress: 0.06,
+  flickWindow: 90,
+};
 const TURN_OVERSHOOT = 80;
 const PREVIEW_SOURCE = '[data-shell-view="portfolio"]';
 function prefersReducedMotion() {
@@ -141,6 +147,13 @@ function buildPreview(host: HTMLElement) {
   if (host.firstChild) return;
   const source = document.querySelector(PREVIEW_SOURCE);
   if (!source) return;
+  if (!isUltramarine()) {
+    const canvas = source.querySelector<HTMLCanvasElement>(
+      ".ultramarine-view canvas",
+    );
+    if (canvas) void prepareSkyline(canvas).catch(() => {});
+    return;
+  }
   const page = document.createElement("div");
   page.style.position = "absolute";
   page.style.left = "0";
@@ -160,7 +173,15 @@ function paintFold(
 ) {
   if (!preview || !sheet) return false;
   const shapes = foldShapes(tip);
-  preview.style.clipPath = polygon(shapes.revealed);
+  const layers = preview.parentElement;
+  layers?.style.setProperty("--fold", polygon(shapes.revealed));
+  if (!isUltramarine()) {
+    const u = Math.min(1, Math.max(0, (progressOf(tip) - 0.75) / 0.95));
+    layers?.style.setProperty(
+      "--city-ink",
+      String(0.1 + 0.9 * u * u * (3 - 2 * u)),
+    );
+  }
   printSheet(sheet, {
     corner: corner(),
     tip,
@@ -187,6 +208,7 @@ function markPreviewTheme(
 
 export function PageTurn() {
   const active = useUltramarine();
+  const [revealing, setRevealing] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLCanvasElement>(null);
   const motion = useRef({
@@ -208,6 +230,7 @@ export function PageTurn() {
     markPreviewTheme(previewRef.current, sheetRef.current);
 
   const clearPreview = () => {
+    setRevealing(false);
     previewRef.current?.replaceChildren();
   };
 
@@ -255,8 +278,9 @@ export function PageTurn() {
       finishTurn();
       return;
     }
-    if (resting && !state.gesture && !state.hovered && !state.turning) {
-      clearPreview();
+    if (resting && !state.gesture && !state.turning) {
+      if (!state.hovered) clearPreview();
+      else setRevealing(false);
     }
     state.frame = resting ? 0 : requestAnimationFrame(step);
   };
@@ -282,6 +306,7 @@ export function PageTurn() {
 
   const switchInstantly = () => {
     setUltramarine(!isUltramarine());
+    clearPreview();
     const state = motion.current;
     state.tip = restingTip(FOLD.rest);
     state.velocity = { x: 0, y: 0 };
@@ -334,6 +359,7 @@ export function PageTurn() {
     };
     const abandonGesture = () => {
       if (!state.gesture) return;
+      setRevealing(false);
       state.gesture = null;
       state.hovered = false;
       refresh();
@@ -359,6 +385,7 @@ export function PageTurn() {
     const state = motion.current;
     if (state.turning || state.gesture || event.button !== 0) return;
     event.preventDefault();
+    if (!active) setRevealing(true);
     event.currentTarget.setPointerCapture(event.pointerId);
     if (previewRef.current) {
       previewRef.current.replaceChildren();
@@ -410,7 +437,9 @@ export function PageTurn() {
     if (!gesture) return;
     const progress = progressOf(state.target);
     const flicked =
-      gesture.speed > COMMIT.flickSpeed && progress > COMMIT.flickProgress;
+      performance.now() - gesture.lastTime < COMMIT.flickWindow &&
+      gesture.speed > COMMIT.flickSpeed &&
+      progress > COMMIT.flickProgress;
     if (!gesture.moved || flicked || progress > COMMIT.progress) {
       turn();
       return;
@@ -440,6 +469,13 @@ export function PageTurn() {
         className="page-turn-layer pointer-events-none fixed inset-0 z-40 overflow-hidden bg-background text-foreground"
       />
       <div
+        className="ultramarine-view"
+        inert={!active}
+        data-theme-preview={revealing && !active ? "ultramarine" : undefined}
+      >
+        <UltramarinePage running={active || revealing} />
+      </div>
+      <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-40 drop-shadow-[0_2px_10px_rgb(0_0_0/0.18)]"
       >
@@ -456,6 +492,9 @@ export function PageTurn() {
         aria-pressed={active}
         onClick={(event) => {
           if (event.detail === 0) switchInstantly();
+        }}
+        onFocus={() => {
+          if (!active && previewRef.current) buildPreview(previewRef.current);
         }}
         onPointerEnter={onHoverChange(true)}
         onPointerLeave={onHoverChange(false)}

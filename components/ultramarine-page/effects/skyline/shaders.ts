@@ -1,9 +1,16 @@
 import { codeStart, PERIOD } from "./city";
 
+import { districts } from "./districts";
+
 export const vertex = `#version 300 es
 precision highp float;
+layout(location=1) in vec4 detail;
+uniform vec4 zones, recent[8];
+uniform vec3 outskirts, weather;
+uniform vec4 whale;
 uniform vec3 camera, velocity, sector;
-uniform int stride, passId;
+uniform int stride, passId, lotCount;
+uniform vec3 lots[128];
 uniform vec2 lens, look, cursor, resolution;
 uniform float time, boost, launch;
 out float ink, symbol;
@@ -36,16 +43,19 @@ vec3 view(vec3 d){
   return d;
 }
 
-void skyline(float slot){
-  vec3 center=wrap(blockCenter(slot));
+${districts}
+
+void skyline(){
+  vec3 center=lots[gl_InstanceID%lotCount];
   float range=length(center);
   float fade=smoothstep(24.,66.,range)*(1.-smoothstep(106.,224.,range));
-  if(gl_InstanceID<256)fade*=(1.-smoothstep(110.,158.,range))*(1.-boost);
+  if(stride<4 && gl_InstanceID<lotCount*2)fade*=(1.-smoothstep(110.,158.,range))*(1.-boost);
+  float id=building(center);
+  fade*=density(id)*(1.-dissolving(id))*(1.+.8*weather.z+.12*zones.x);
   if(fade==0.)return;
 
   int edge=gl_VertexID/2;
   int end=gl_VertexID%2;
-  float id=building(center);
   float next=building(center+vec3(60,0,0));
   float roof=height(id)-97.;
   float width=span(id);
@@ -74,9 +84,10 @@ void skyline(float slot){
     float u=float((edge-35)%12+end)/12.;
     float sag=edge<47?10.:14.;
     p=vec3(60.*u,mix(roof,height(next)-97.,u)*.68-4.*sag*u*(1.-u),0.);
-    fade*=.55;
+    fade*=.55*density(next)*(1.-dissolving(next));
   } else if(edge<65){
     if(!hasBridge(id))return;
+    fade*=density(next)*(1.-dissolving(next));
     int k=(edge-59)%3+end;
     float brace=k==0 || k==3?5.:0.;
     p=vec3(float[4](width,17.,43.,60.-span(next))[k],deck(id)-(edge<62?3.+brace:0.),0.);
@@ -93,6 +104,7 @@ void skyline(float slot){
       a=strokes[(i-4)*2+end];
     }
     p=vec3(a.x-3.-side*(width+3.),min(35.,tier-9.)+a.y-24.,-width);
+    p.x+=1.7*(1.-smoothstep(14.,56.,length(center+p)))*sin(a.y*2.3+time*11.);
     fade*=i>=4?1.38:.79;
   } else {
     // Split light strips running up the two front corners.
@@ -101,19 +113,21 @@ void skyline(float slot){
     p=vec3(lane*(width-.84),mix(tier-7.,-76.,u),-width);
     fade*=.35+pow(.5+.5*cos(u*9.+time*2.+id+lane),3.);
   }
-  vec3 d=view(center+p);
+  vec3 d=view(towerPoint(center,p,id));
   gl_Position=vec4(d.xy*lens,d.z-2.,d.z);
   ink=fade*(.74-.26*boost);
   symbol=0.;
   // One background pixel either side keeps bright particles from erasing the lines.
-  if(gl_InstanceID<256){
-    gl_Position.xy+=vec2(1,-1)*(gl_InstanceID<128?2.:-2.)*d.z/resolution;
+  if(stride<4 && gl_InstanceID<lotCount*2){
+    gl_Position.xy+=vec2(1,-1)*(gl_InstanceID<lotCount?2.:-2.)*d.z/resolution;
     symbol=-1.;
     ink*=.72;
   }
 }
 
 void traffic(float slot){
+  bool reflection=slot>=512.;
+  slot=mod(slot,512.);
   bool across=mod(slot,256.)<128.;
   bool flying=slot>=256.;
   vec3 block=blockCenter(mod(slot,128.));
@@ -125,7 +139,7 @@ void traffic(float slot){
   float side=edge%2==0?-1.:1.;
   vec3 p;
   if(edge>=22){
-    if(flying)return;
+    if(flying || reflection)return;
     p=vec3(48.*(float(end)-.5),0.,side*6.);
     ink=.22;
   } else {
@@ -151,33 +165,41 @@ void traffic(float slot){
     }
     if(flying)p.xy=turn(.105*cos(phase))*p.xy;
     p.x*=dir;
+    if(reflection){
+      p.y=-.83*p.y-.54+.09*sin(time*4.+p.x*2.);
+      ink*=(.14+.26*weather.x)*(1.-weather.y);
+    }else block.y+=weather.y*(21.+11.*sin(phase));
+
   }
   if(!across){block.xz=block.zx;p.xz=p.zx;}
   vec3 center=wrap(block);
   float range=length(center);
   if(range<19. || range>172.)return;
+  ink*=1.-.78*outskirts.x-(flying?.4:.97)*(outskirts.z+outskirts.y);
   ink*=smoothstep(19.,46.,range)*(1.-smoothstep(90.,172.,range))*(1.-.65*boost);
   vec3 d=view(center+p);
   gl_Position=vec4(d.xy*lens,d.z-2.,d.z);
   symbol=0.;
 }
 
-void rain(float slot){
-  vec3 center=wrap(blockCenter(slot));
+void rain(){
+  vec3 center=lots[gl_InstanceID];
   float id=building(center);
   float visibility=1.-smoothstep(145.,175.,length(center));
-  if(hash(id*7.13+.16)>.31 || visibility==0.)return;
+  if(hash(id*7.13+.16)>.31 || gl_VertexID>=24)visibility*=zones.w;
+  if(visibility==0.)return;
   float column=floor(float(gl_VertexID)/12.);
   float row=mod(float(gl_VertexID),12.);
   float seed=hash(id*3.91+column*29.);
   float head=fract(time*(.14+seed*.08)+seed);
   float side=1.-2.*mod(id,2.);
   vec3 p=center+vec3(side*(span(id)+2.+column*2.8),height(id)-97.-head*115.+row*3.,-span(id));
+  if(column>=2.)p.x=center.x+(column-4.5)*3.7;
   vec3 d=view(p);
   float range=length(p);
   if(d.z<1. || range>146.)return;
   ink=visibility*(.9-.07*row)*smoothstep(0.,.19,head)*(1.-smoothstep(.74,1.,head));
-  ink*=smoothstep(26.,47.,range)*(1.-smoothstep(92.,146.,range))*(1.-.78*boost);
+  ink*=density(id)*opening(p)*smoothstep(10.,24.,range)*(1.-smoothstep(92.,146.,range))*(1.-.78*boost);
   symbol=${codeStart}.+floor(hash(seed*319.+row*2.7+floor(time*5.))*6.);
   trail=vec2(0.);
   gl_PointSize=clamp(floor(resolution.y*lens.y*1.35/d.z),7.,14.);
@@ -216,9 +238,10 @@ vec3 walker(int edge, int end, float distance, vec2 heading){
   return p;
 }
 
-void activity(float slot){
-  vec3 center=wrap(blockCenter(mod(slot,128.)));
-  float group=floor(slot/128.);
+void activity(){
+  int slot=gl_VertexID/32;
+  vec3 center=lots[slot%lotCount];
+  float group=float(slot/lotCount);
   float blockRange=length(center);
   float visibility=1.-smoothstep(189.,224.,blockRange);
   if(visibility==0.)return;
@@ -229,12 +252,20 @@ void activity(float slot){
   int end=gl_VertexID%2;
   float f=float(end);
   vec3 p;
-  ink=.78;
+  ink=.78*density(id)*(1.-.9*outskirts.y);
   if(group<7.){
     float dir=mod(group,2.)*2.-1.;
     float travel=time*(1.35+seed*.63);
     vec2 heading;
-    if(group<5.){
+    if(group<3.){
+      // Approach together, pause at the curb, then walk in a staggered group.
+      float cycle=mod(time+id*2.3-group*.64,32.);
+      float u=min(cycle/5.,1.)+clamp((cycle-8.)/10.,0.,1.)*2.+clamp((cycle-18.)/6.,0.,1.);
+      travel=u*9.;
+      center+=vec3(12.+travel,-97.,17.+(group-1.)*(1.12+2.*abs(u*.5-1.)));
+      ink*=smoothstep(0.,4.,min(travel,36.-travel));
+      heading=vec2(1,0);
+    }else if(group<5.){
       // Follow the pavement around the block, outside the traffic lanes.
       float r=19.+dir*.65;
       float lengthSide=2.*r+3.141593;
@@ -247,13 +278,15 @@ void activity(float slot){
       heading=side*corner*vec2(dir,0.);
     } else {
       if(!hasBridge(id))return;
-      ink*=smoothstep(24.,66.,blockRange);
+      ink*=smoothstep(24.,66.,blockRange)*density(building(center+vec3(60,0,0)));
       float start=span(id), stop=60.-span(building(center+vec3(60,0,0)));
       float x=mod(seed*(stop-start)+dir*travel,stop-start);
       ink*=smoothstep(0.,2.,min(x,stop-start-x));
       center+=vec3(start+x,deck(id),.5*dir);
       heading=vec2(dir,0.);
     }
+    if(group<5.)ink*=1.-outskirts.z;
+    center.y+=weather.y*(17.+8.*sin(time+seed*11.));
     if(length(center)>124. || view(center).z<1.)return;
     float scale=.94+.2*seed;
     p=walker(edge,end,travel/scale+seed*7.,heading)*scale;
@@ -263,7 +296,7 @@ void activity(float slot){
     float top=terrace(id)-10.;
     float y=mix(-95.,top,smoothstep(-.85,.85,sin(time*.32+id)));
     float x=edge%2==0?-1.:1.;
-    center+=vec3(0,y,-span(id)-1.5);
+    center=towerPoint(center,vec3(0,y,-span(id)-1.5),id);
     if(edge<12){
       int k=(edge+(edge<8?end:0))%4;
       p=vec3(k<2?-1.5:1.5,edge<8?(edge<4?-2.:2.):4.*f-2.,k==1 || k==2?1.2:-1.2);
@@ -272,18 +305,35 @@ void activity(float slot){
       ink=.16;
     } else p=vec3(3.*f-1.5,x*1.45,-1.2);
     ink*=.72*smoothstep(24.,66.,blockRange);
-  } else {
+  } else if(group==8.){
     // Four birds bank together above the roofline.
     if(seed>.14)return;
     float bird=floor(float(edge)/4.);
     float angle=time*.24+id-.08*bird;
     float wing=float(edge%4+end)-2.;
     vec2 orbit=vec2(cos(angle),sin(angle));
-    center.xz+=orbit*(27.+bird*2.);
-    center.y+=height(id)-78.+4.*sin(angle*3.)+bird;
+    center=flock(center,id,bird);
     p.xz=orbit*wing*.85-orbit.yx*vec2(-1,1)*abs(wing)*.32;
     p.y=abs(wing)*(.15+.37*sin(7.*time+bird))+(abs(wing)==1.?.32:0.);
-    ink=.48;
+    ink=.48*(1.-binary(id));
+  } else {
+    if(seed>.22)return;
+    vec3 other=center+vec3(60,0,0);
+    float next=building(other);
+    float u=smoothstep(-.89,.89,sin(time*.32+id));
+    ink*=density(next);
+    center=mix(towerPoint(center,vec3(0,height(id)-97.,0),id),
+               towerPoint(other,vec3(0,height(next)-97.,0),next),u);
+    center.y+=3.+25.*sin(u*3.14159)+.4*sin(time*4.);
+    // A parcel beneath four spinning rotors.
+    int k=(edge+end)%4;
+    if(edge<8)p=vec3(k<2?-.69:.69,edge<4?-1.:0.,k==1 || k==2?.6:-.6);
+    else {
+      float a=float(edge%4)*1.5708+.7854;
+      p=vec3(cos(a),.2,sin(a))*2.;
+      if(edge<12)p*=f;
+      else p.xz+=turn(time*18.+a)*vec2(f*1.82-.91,0.);
+    }
   }
   float range=length(center);
   ink*=visibility*smoothstep(9.,24.,range)*(1.-smoothstep(54.,124.,range))*(1.-smoothstep(.2,.9,boost));
@@ -353,11 +403,15 @@ void main(){
   gl_Position=vec4(2,2,2,1);
   gl_PointSize=1.;
   float layer=float(gl_InstanceID);
-  if(passId==1){skyline(mod(layer,128.));return;}
+  if(passId==1){skyline();return;}
   if(passId==2){traffic(layer);return;}
-  if(passId==3){rain(layer);return;}
-  if(passId==4){activity(float(gl_VertexID/32));return;}
+  if(passId==3){rain();return;}
+  if(passId==4){activity();return;}
+  if(passId==5 || passId==6){scenery(passId==6);return;}
+  if(passId==7){fittings();return;}
+  if(passId==8){atmosphere();return;}
   int id=gl_VertexID*stride;
+  if(stride>2)id+=(id/320)%stride;
   float row=float(id/320);
   float k=float(id%320);
   bool helix=layer>=15.;
@@ -479,8 +533,17 @@ void main(){
   ink=line*(1.-smoothstep(64.,229.,depth))*smoothstep(2.,18.,depth);
   ink*=.75+.25*sin(a*2.+v*.12-time);
   ink*=1.18-boost*.45;
+  if(!dust){
+    float quiet=dot(zones.yzw,vec3(.38,.42,.36))+dot(outskirts,vec3(.69,.36,.46));
+    ink*=1.-quiet*(1.-.64*boost);
+    if(whale.w>0.){
+      vec3 toWhale=view(whale.xyz);
+      vec2 gap=abs(xy*toWhale.z/lens-toWhale.xy);
+      ink*=1.-.77*whale.w*(1.-smoothstep(.65,1.6,length(gap/vec2(46,18))));
+    }
+  }
   ink=min(1.,ink*(1.+ripple+wave));
-  if(symbol==0. && stride==2)size*=1.28;
+  if(symbol==0. && stride>1)size*=stride==2?1.28:(stride==4?1.56:1.94);
   size=clamp(floor(size+.5),1.,32.);
   vec2 flow=(xy*velocity.z-lens*velocity.xy)*resolution*.5/max(d.z,15.);
   vec2 blur=flow*(dust?.038:.009);
@@ -498,7 +561,7 @@ in float ink, symbol;
 in vec2 trail;
 out vec4 color;
 void main(){
-  bool outline=passId==1 || passId==2 || passId==4;
+  bool outline=passId==1 || passId==2 || passId==4 || passId==5 || passId==7;
   bool blue=light!=(outline && symbol<0.);
   color=vec4(blue?vec3(18./255.,0,1):vec3(1),ink);
   if(outline)return;

@@ -5,7 +5,6 @@ import { PageTurn } from "@/components/page-turn";
 import { Projects } from "@/components/projects";
 import { ShellSwitch } from "@/components/shell/shell-switch";
 import { Socials } from "@/components/socials";
-import { UltramarinePage } from "@/components/ultramarine-page";
 import { Writing } from "@/components/writing";
 import { SHELL_BOOT_SCRIPT } from "@/lib/shell/mode";
 
@@ -35,9 +34,6 @@ export default function Home() {
           </span>
           <Socials />
         </footer>
-      </div>
-      <div className="ultramarine-view">
-        <UltramarinePage />
       </div>
       <PageTurn />
     </ShellSwitch>

@@ -15,6 +15,7 @@ const sheet = {
   columns: 0,
   rows: 0,
   image: null as ImageData | null,
+  previous: [] as Point[],
 };
 
 export function prepareSheet(canvas: HTMLCanvasElement) {
@@ -28,6 +29,7 @@ export function prepareSheet(canvas: HTMLCanvasElement) {
   canvas.height = rows;
   canvas.style.width = `${columns * PIXEL}px`;
   canvas.style.height = `${rows * PIXEL}px`;
+  sheet.previous = [];
   sheet.image = new ImageData(columns, rows);
 }
 
@@ -50,14 +52,36 @@ export function printSheet(
   const { image, colours } = sheet;
   if (!context || !image || !colours) return;
   const pixels = image.data;
-  pixels.fill(0);
+  // Only erase and upload the moving flap, usually a few corner pixels.
+  const dirty = pixelBounds([...sheet.previous, ...flap]);
+  sheet.previous = flap;
+  const {
+    minColumn: left,
+    maxColumn: right,
+    minRow: top,
+    maxRow: bottom,
+  } = dirty;
+  if (right < left || bottom < top) return;
+  for (let y = top; y <= bottom; y++)
+    pixels.fill(
+      0,
+      (y * sheet.columns + left) * 4,
+      (y * sheet.columns + right + 1) * 4,
+    );
+  const paint = () =>
+    context.putImageData(
+      image,
+      0,
+      0,
+      left,
+      top,
+      right - left + 1,
+      bottom - top + 1,
+    );
 
   const along = { x: tip.x - corner.x, y: tip.y - corner.y };
   const length = Math.hypot(along.x, along.y);
-  if (length < 1 || flap.length < 3) {
-    context.putImageData(image, 0, 0);
-    return;
-  }
+  if (length < 1 || flap.length < 3) return paint();
   const normal = { x: along.x / length, y: along.y / length };
   const crease = { x: (corner.x + tip.x) / 2, y: (corner.y + tip.y) / 2 };
   const reach = length / 2;
@@ -98,5 +122,5 @@ export function printSheet(
       pixels[offset + 3] = 255;
     }
   }
-  context.putImageData(image, 0, 0);
+  paint();
 }

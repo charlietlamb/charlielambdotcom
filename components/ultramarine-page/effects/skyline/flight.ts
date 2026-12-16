@@ -1,10 +1,20 @@
+import { isUltramarine } from "@/lib/ultramarine";
 import { atlas, PERIOD } from "./city";
+import { scenery } from "./scenery";
 import { fragment, vertex } from "./shaders";
+import { ambience } from "./sound";
 
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 
-export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
+export async function prepare(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+  });
+  if (!gl) throw Error("WebGL 2 unavailable");
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const program = gl.createProgram();
   for (const source of [vertex, fragment]) {
     const shader = gl.createShader(
@@ -13,14 +23,25 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     if (!shader) throw Error("Shader unavailable");
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw Error(gl.getShaderInfoLog(shader) ?? "");
     gl.attachShader(program, shader);
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
+  while (
+    parallel &&
+    !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+  )
+    await new Promise(requestAnimationFrame);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program) ?? "");
+  return () => fly(canvas, gl, program);
+}
+
+function fly(
+  canvas: HTMLCanvasElement,
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+) {
   gl.useProgram(program);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -30,7 +51,19 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
+  const world = scenery();
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  const lots = new Float32Array(128 * 3);
   const camera = uniform("camera"),
+    centers = uniform("lots[0]"),
+    count = uniform("lotCount"),
+    zones = uniform("zones"),
+    outskirts = uniform("outskirts"),
+    whale = uniform("whale"),
+    weather = uniform("weather"),
+    recent = uniform("recent[0]"),
     sector = uniform("sector"),
     velocity = uniform("velocity"),
     look = uniform("look"),
@@ -60,8 +93,45 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     lastX = 0,
     lastY = 0,
     held = 0;
+  let stillTheme: boolean | undefined;
+  let sound: ReturnType<typeof ambience> | undefined;
+  function silence() {
+    sound?.stop();
+    sound = undefined;
+  }
+  function toggleSound() {
+    stillTheme = undefined;
+    if (sound) silence();
+    else if (typeof AudioContext !== "undefined") sound = ambience();
+  }
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 2) pointer = undefined;
+    },
+    { signal, passive: true },
+  );
+  canvas.addEventListener(
+    "touchend",
+    (e) => {
+      if (e.touches.length + e.changedTouches.length === 2) toggleSound();
+    },
+    { signal, passive: true },
+  );
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) silence();
+    },
+    { signal },
+  );
+  window.addEventListener("blur", silence, { signal });
   function clear() {
+    stillTheme = undefined;
     keys.clear();
+    path.fill(0);
+    sampled = -1;
+    world.reset();
     pointer = undefined;
     held = speed = boost = rush = gear = 0;
     gl.uniform1f(launch, 0);
@@ -70,7 +140,15 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!canvas.offsetWidth || e.metaKey || e.altKey || e.ctrlKey) return;
+      if (
+        !isUltramarine() ||
+        !canvas.offsetWidth ||
+        e.metaKey ||
+        e.altKey ||
+        e.ctrlKey
+      )
+        return;
+      if (e.code === "KeyM" && !e.repeat) toggleSound();
       if (e.code === "KeyR") {
         clear();
         x = z = yaw = pitch = 0;
@@ -132,14 +210,17 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     rush = 0,
     previous = performance.now(),
     elapsed = 0;
+  const path = new Float32Array(4 * 8);
+  let sampled = -1;
+  let trailIndex = 0;
   function draw(now: number) {
     frame = requestAnimationFrame(draw);
     const dt = clamp((now - previous) / 1000, 0, 0.05);
     previous = now;
     if (!canvas.offsetWidth || document.hidden) return clear();
     sampleTime += dt;
-    if (++samples === 36) {
-      if (sampleTime > 1.2) spacing = 2;
+    if (!reduced.matches && ++samples === 30) {
+      if (sampleTime > 0.61) spacing = Math.min(8, spacing * 2);
       samples = sampleTime = 0;
     }
     const pixel = Math.max(1, Math.round(canvas.clientWidth / 800));
@@ -149,7 +230,18 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
+      stillTheme = undefined;
     }
+    const white = !document.documentElement.classList.contains("dark");
+    if (
+      reduced.matches &&
+      !keys.size &&
+      pointer === undefined &&
+      Math.abs(speed) < 0.0001
+    ) {
+      if (stillTheme === white) return;
+      stillTheme = white;
+    } else stillTheme = undefined;
     yaw += axis("ArrowRight", "ArrowLeft") * dt * 2.45;
     pitch = clamp(pitch + axis("ArrowUp", "ArrowDown") * dt * 1.9, -1.45, 1.45);
     held = pointer === undefined ? 0 : held + dt;
@@ -191,7 +283,45 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     gl.uniform2f(look, yaw, pitch);
     gl.uniform1f(time, elapsed);
     gl.uniform1f(warp, streaks);
-    const white = !document.documentElement.classList.contains("dark");
+    const scene = world.frame(x, y, z, elapsed, streaks);
+    sound?.update(y, streaks, scene.trainDistance, scene.trainBearing - yaw);
+    gl.uniform4fv(zones, scene.zones.slice(0, 4));
+    gl.uniform3fv(outskirts, scene.zones.slice(4));
+    gl.uniform4fv(whale, scene.whaleCenter);
+    gl.uniform3f(weather, scene.wet, scene.gravity, scene.lightning);
+    if (elapsed - sampled > 0.1) {
+      path.set([x, y, z, elapsed + 1], trailIndex * 4);
+      trailIndex = (trailIndex + 1) % 8;
+      sampled = elapsed;
+    }
+    gl.uniform4fv(recent, path);
+    // Cull entire city blocks once for all five detail passes. Leave room for
+    // overhanging bridges, folded roofs and swarms crossing the block boundary.
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw),
+      tilt = Math.sin(pitch),
+      level = Math.cos(pitch);
+    const wrap = (n: number) => n - PERIOD * Math.floor(n / PERIOD + 0.5);
+    let visible = 0;
+    for (let i = 0; i < 128; i++) {
+      const dx = wrap(((i % 8) - 3.5) * 60 - x),
+        dy = wrap(60 + (i >> 6) * 240 - y),
+        dz = wrap((((i >> 3) % 8) - 3) * 60 - z);
+      if (dx * dx + dy * dy + dz * dz > 228 * 228) continue;
+      const depth =
+        level * (dx * sin + dz * cos) + dy * tilt + 90 + Math.abs(tilt) * 165;
+      if (
+        depth < 0 ||
+        (Math.abs(dx * cos - dz * sin) - 87) * focal > depth * width
+      )
+        continue;
+      lots[visible++] = dx;
+      lots[visible++] = dy;
+      lots[visible++] = dz;
+    }
+    gl.uniform3fv(centers, lots, 0, visible);
+    visible /= 3;
+    gl.uniform1i(count, visible);
     gl.uniform1i(light, Number(white));
     gl.clearColor(white ? 1 : 18 / 255, white ? 1 : 0, 1, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -199,21 +329,44 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     gl.uniform1i(pass, 0);
     gl.drawArraysInstanced(gl.POINTS, 0, (320 * 64) / spacing, 19);
     gl.uniform1i(pass, 1);
-    gl.drawArraysInstanced(gl.LINES, 0, 162, 128 * 3);
+    gl.drawArraysInstanced(gl.LINES, 0, 162, visible * (spacing < 4 ? 3 : 1));
     gl.uniform1i(pass, 2);
-    gl.drawArraysInstanced(gl.LINES, 0, 48, 128 * 4);
+    gl.drawArraysInstanced(gl.LINES, 0, 48, 128 * 6);
     gl.uniform1i(pass, 3);
-    gl.drawArraysInstanced(gl.POINTS, 0, 24, 128);
+    gl.drawArraysInstanced(
+      gl.POINTS,
+      0,
+      scene.zones[3] > 0.01 ? 96 : 24,
+      visible,
+    );
     if (streaks < 0.9) {
       gl.uniform1i(pass, 4);
-      gl.drawArrays(gl.LINES, 0, 32 * 128 * 9);
+      gl.drawArrays(gl.LINES, 0, 32 * visible * 10);
     }
+    gl.uniform1i(pass, 7);
+    gl.drawArrays(gl.LINES, 0, visible * 128);
+    gl.uniform1i(pass, 8);
+    gl.drawArrays(gl.POINTS, 0, visible * 80);
+    gl.enableVertexAttribArray(1);
+    gl.uniform1i(pass, 5);
+    gl.bufferData(gl.ARRAY_BUFFER, scene.lines, gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.LINES, 0, scene.lines.length / 4);
+    if (scene.points.length) {
+      gl.uniform1i(pass, 6);
+      gl.bufferData(gl.ARRAY_BUFFER, scene.points, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS, 0, scene.points.length / 4);
+    }
+    gl.disableVertexAttribArray(1);
   }
-  frame = requestAnimationFrame(draw);
+  clear();
+  draw(previous);
+  canvas.dataset.ready = "";
   return () => {
+    delete canvas.dataset.ready;
+    silence();
     events.abort();
     cancelAnimationFrame(frame);
+    gl.deleteBuffer(buffer);
     gl.deleteTexture(texture);
-    gl.deleteProgram(program);
   };
 }
