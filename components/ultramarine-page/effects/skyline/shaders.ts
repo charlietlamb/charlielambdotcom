@@ -1,10 +1,9 @@
-import { PERIOD } from "./city";
+import { codeStart, PERIOD } from "./city";
 
 export const vertex = `#version 300 es
 precision highp float;
-uniform vec3 camera, velocity;
-uniform bool outline;
-uniform int stride;
+uniform vec3 camera, velocity, sector;
+uniform int stride, passId;
 uniform vec2 lens, look, cursor, resolution;
 uniform float time, boost, launch;
 out float ink, symbol;
@@ -17,22 +16,34 @@ vec2 lot(float id){return vec2(mod(id,8.)-3.5,floor(id/8.)-3.)*60.;}
 float height(float id){return 110.+hash(id*29.3)*101.;}
 float span(float id){return 7.+5.*hash(5.3*id);}
 vec3 wrap(vec3 p){return mod(p-camera+period*.5,period)-period*.5;}
+vec3 blockCenter(float slot){
+  vec2 block=lot(mod(slot,64.));
+  return vec3(block.x,60.+floor(slot/64.)*240.,block.y);
+}
+// Keep each lot's identity when the local coordinates wrap around the camera.
+float building(vec3 center){
+  vec3 cell=round((center+camera+vec3(210,-60,180))/vec3(60,240,60))+sector*vec3(8,2,8);
+  vec3 district=floor(cell/vec3(8,1,8));
+  float seed=fract(dot(fract(district*vec3(.1031,.11369,.13787)),vec3(17.7,31.5,23.6)));
+  return mod(cell.x,8.)+8.*mod(cell.z,8.)+64.*floor(seed*53.);
+}
 vec3 view(vec3 d){
   d.zx=turn(-look.x)*d.zx;
   d.zy=turn(-look.y)*d.zy;
   return d;
 }
 
-void skyline(float id){
-  vec2 block=lot(id);
-  vec3 center=wrap(vec3(block.x,60.,block.y));
+void skyline(float slot){
+  vec3 center=wrap(blockCenter(slot));
   float range=length(center);
   float fade=smoothstep(24.,66.,range)*(1.-smoothstep(106.,224.,range));
+  if(gl_InstanceID<256)fade*=(1.-smoothstep(110.,158.,range))*(1.-boost);
   if(fade==0.)return;
 
   int edge=gl_VertexID/2;
   int end=gl_VertexID%2;
-  float next=mod(id,8.)==7.?id-7.:id+1.;
+  float id=building(center);
+  float next=building(center+vec3(60,0,0));
   float roof=height(id)-97.;
   float width=span(id);
   float side=mod(id,2.)*2.-1.;
@@ -93,11 +104,82 @@ void skyline(float id){
   ink=fade*(.74-.26*boost);
   symbol=0.;
   // One background pixel either side keeps bright particles from erasing the lines.
-  if(gl_InstanceID<128){
-    gl_Position.xy+=vec2(1,-1)*(gl_InstanceID<64?2.:-2.)*d.z/resolution;
+  if(gl_InstanceID<256){
+    gl_Position.xy+=vec2(1,-1)*(gl_InstanceID<128?2.:-2.)*d.z/resolution;
     symbol=-1.;
-    ink*=.72*(1.-boost);
+    ink*=.72;
   }
+}
+
+void traffic(float slot){
+  bool across=mod(slot,256.)<128.;
+  bool flying=slot>=256.;
+  vec3 block=blockCenter(mod(slot,128.));
+  if(!across)block.xz=block.zx;
+  block.z+=30.;
+  block.y-=97.;
+  int edge=gl_VertexID/2;
+  int end=gl_VertexID%2;
+  float side=edge%2==0?-1.:1.;
+  vec3 p;
+  if(edge>=22){
+    if(flying)return;
+    p=vec3(48.*(float(end)-.5),0.,side*6.);
+    ink=.22;
+  } else {
+    float dir=mod(floor(block.x/60.),2.)*2.-1.;
+    float seed=hash(slot*13.7);
+    // Cross streets pass through the junction half a block apart.
+    float offset=flying?seed*26.:(across?0.:30.)+8.*seed;
+    block.x+=dir*(time*(flying?28.:14.)+offset);
+    block.z+=dir*(flying?7.:2.7);
+    float phase=time+slot;
+    if(flying)block.y+=(across?103.:153.)+22.*(seed-.5)+3.*sin(phase);
+    // Trace the two side profiles, then join them across the windscreen and hood.
+    const vec2 profile[7]=vec2[7](vec2(-2.8,.3),vec2(-2.8,1.1),vec2(-1.4,1.65),
+      vec2(.6,1.65),vec2(1.65,1.),vec2(2.9,.8),vec2(2.6,.3));
+    int k=edge<14?(edge/2+end)%7:edge-14;
+    p=vec3(profile[min(k,6)],(edge<14?side:float(end*2-1))*1.15);
+    ink=.63;
+    if(edge>=20 && flying){
+      p=vec3(-2.8-float(end)*6.,.76,side*.89);
+      ink=end==0?.9:0.;
+    } else if(edge>=20){
+      p=vec3(side*1.8,.13,float(end*2-1)*1.1);
+    }
+    if(flying)p.xy=turn(.105*cos(phase))*p.xy;
+    p.x*=dir;
+  }
+  if(!across){block.xz=block.zx;p.xz=p.zx;}
+  vec3 center=wrap(block);
+  float range=length(center);
+  if(range<19. || range>172.)return;
+  ink*=smoothstep(19.,46.,range)*(1.-smoothstep(90.,172.,range))*(1.-.65*boost);
+  vec3 d=view(center+p);
+  gl_Position=vec4(d.xy*lens,d.z-2.,d.z);
+  symbol=0.;
+}
+
+void rain(float slot){
+  vec3 center=wrap(blockCenter(slot));
+  float id=building(center);
+  float visibility=1.-smoothstep(145.,175.,length(center));
+  if(hash(id*7.13+.16)>.31 || visibility==0.)return;
+  float column=floor(float(gl_VertexID)/12.);
+  float row=mod(float(gl_VertexID),12.);
+  float seed=hash(id*3.91+column*29.);
+  float head=fract(time*(.14+seed*.08)+seed);
+  float side=1.-2.*mod(id,2.);
+  vec3 p=center+vec3(side*(span(id)+2.+column*2.8),height(id)-97.-head*115.+row*3.,-span(id));
+  vec3 d=view(p);
+  float range=length(p);
+  if(d.z<1. || range>146.)return;
+  ink=visibility*(.9-.07*row)*smoothstep(0.,.19,head)*(1.-smoothstep(.74,1.,head));
+  ink*=smoothstep(26.,47.,range)*(1.-smoothstep(92.,146.,range))*(1.-.78*boost);
+  symbol=${codeStart}.+floor(hash(seed*319.+row*2.7+floor(time*5.))*6.);
+  trail=vec2(0.);
+  gl_PointSize=clamp(floor(resolution.y*lens.y*1.35/d.z),7.,14.);
+  gl_Position=vec4(d.xy*lens/d.z,0.,1.);
 }
 
 vec3 city(float id, float strand, float h, float t) {
@@ -161,7 +243,9 @@ void main(){
   gl_Position=vec4(2,2,2,1);
   gl_PointSize=1.;
   float layer=float(gl_InstanceID);
-  if(outline){skyline(mod(layer,64.));return;}
+  if(passId==1){skyline(mod(layer,128.));return;}
+  if(passId==2){traffic(layer);return;}
+  if(passId==3){rain(layer);return;}
   int id=gl_VertexID*stride;
   float row=float(id/320);
   float k=float(id%320);
@@ -296,12 +380,14 @@ void main(){
 
 export const fragment = `#version 300 es
 precision highp float;
-uniform bool light, outline;
+uniform bool light;
+uniform highp int passId;
 uniform sampler2D atlas;
 in float ink, symbol;
 in vec2 trail;
 out vec4 color;
 void main(){
+  bool outline=passId==1 || passId==2;
   bool blue=light!=(outline && symbol<0.);
   color=vec4(blue?vec3(18./255.,0,1):vec3(1),ink);
   if(outline)return;

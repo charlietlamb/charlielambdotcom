@@ -1,7 +1,6 @@
 import { atlas, PERIOD } from "./city";
 import { fragment, vertex } from "./shaders";
 
-const wrap = (v: number) => v - Math.round(v / PERIOD) * PERIOD;
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 
@@ -32,13 +31,14 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const camera = uniform("camera"),
+    sector = uniform("sector"),
     velocity = uniform("velocity"),
     look = uniform("look"),
     lens = uniform("lens"),
     time = uniform("time"),
     launch = uniform("launch"),
     light = uniform("light"),
-    outline = uniform("outline"),
+    pass = uniform("passId"),
     stride = uniform("stride"),
     cursor = uniform("cursor"),
     resolution = uniform("resolution"),
@@ -167,16 +167,20 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     const pace = 112 + boost * (680 - 112);
     const step = dt * pace;
     const forward = speed * Math.cos(pitch);
-    x = wrap(x + step * (forward * Math.sin(yaw) + strafe * Math.cos(yaw)));
-    z = wrap(z + step * (forward * Math.cos(yaw) - strafe * Math.sin(yaw)));
-    y = wrap(y + step * (speed * Math.sin(pitch) + climb));
+    x += step * (forward * Math.sin(yaw) + strafe * Math.cos(yaw));
+    z += step * (forward * Math.cos(yaw) - strafe * Math.sin(yaw));
+    y += step * (speed * Math.sin(pitch) + climb);
     rush += (Number(!!moving) - rush) * (1 - Math.exp(-dt * 10));
     const streaks = reduced.matches ? 0 : rush * 0.32 + boost * 0.68;
     if (!reduced.matches) elapsed += dt * (1 + streaks * 0.65);
     const focal = Math.min(1.53 * height, 1.58 * width) / (1 + streaks * 0.43);
     gl.uniform2f(resolution, width, height);
     gl.uniform2f(lens, focal / width, focal / height);
-    gl.uniform3f(camera, x, y, z);
+    const sx = Math.round(x / PERIOD),
+      sy = Math.round(y / PERIOD),
+      sz = Math.round(z / PERIOD);
+    gl.uniform3f(sector, sx, sy, sz);
+    gl.uniform3f(camera, x - sx * PERIOD, y - sy * PERIOD, z - sz * PERIOD);
     const blur = reduced.matches ? 0 : pace;
     gl.uniform3f(
       velocity,
@@ -192,10 +196,14 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     gl.clearColor(white ? 1 : 18 / 255, white ? 1 : 0, 1, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1i(stride, spacing);
+    gl.uniform1i(pass, 0);
     gl.drawArraysInstanced(gl.POINTS, 0, (320 * 64) / spacing, 19);
-    gl.uniform1i(outline, 1);
-    gl.drawArraysInstanced(gl.LINES, 0, 162, 64 * 3);
-    gl.uniform1i(outline, 0);
+    gl.uniform1i(pass, 1);
+    gl.drawArraysInstanced(gl.LINES, 0, 162, 128 * 3);
+    gl.uniform1i(pass, 2);
+    gl.drawArraysInstanced(gl.LINES, 0, 48, 128 * 4);
+    gl.uniform1i(pass, 3);
+    gl.drawArraysInstanced(gl.POINTS, 0, 24, 128);
   }
   frame = requestAnimationFrame(draw);
   return () => {
