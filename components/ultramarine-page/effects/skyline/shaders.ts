@@ -15,6 +15,9 @@ float hash(float x) {return fract(52.982*fract(x*.06711056));}
 vec2 lot(float id){return vec2(mod(id,8.)-3.5,floor(id/8.)-3.)*60.;}
 float height(float id){return 110.+hash(id*29.3)*101.;}
 float span(float id){return 7.+5.*hash(5.3*id);}
+float terrace(float id){return height(id)-97.-(mod(id,3.)==0.?48.:12.+mod(id,3.)*12.);}
+bool hasBridge(float id){return hash(id*11.)<=.46;}
+float deck(float id){return hash(id*3.)*39.-31.;}
 vec3 wrap(vec3 p){return mod(p-camera+period*.5,period)-period*.5;}
 vec3 blockCenter(float slot){
   vec2 block=lot(mod(slot,64.));
@@ -48,7 +51,7 @@ void skyline(float slot){
   float width=span(id);
   float side=mod(id,2.)*2.-1.;
   float type=mod(id,3.);
-  float tier=roof-(type==0.?48.:12.+type*12.);
+  float tier=terrace(id);
   vec3 p;
   if(edge<32){
     // Projecting shoulders, recessed crowns and sloping rooflines.
@@ -73,11 +76,10 @@ void skyline(float slot){
     p=vec3(60.*u,mix(roof,height(next)-97.,u)*.68-4.*sag*u*(1.-u),0.);
     fade*=.55;
   } else if(edge<65){
-    if(hash(id*11.)>.46)return;
+    if(!hasBridge(id))return;
     int k=(edge-59)%3+end;
-    float deck=hash(id*3.)*39.-34.;
     float brace=k==0 || k==3?5.:0.;
-    p=vec3(float[4](width,17.,43.,60.-span(next))[k],deck+(edge<62?-brace:3.),0.);
+    p=vec3(float[4](width,17.,43.,60.-span(next))[k],deck(id)-(edge<62?3.+brace:0.),0.);
   } else if(type==1.) {
     // Neon sign projecting from the side of the shaft.
     int i=edge-65;
@@ -182,6 +184,114 @@ void rain(float slot){
   gl_Position=vec4(d.xy*lens/d.z,0.,1.);
 }
 
+vec3 walker(int edge, int end, float distance, vec2 heading){
+  float phase=distance/1.52;
+  float bob=-.04*cos(12.566*phase);
+  vec2 right=vec2(cos(look.x),-sin(look.x));
+  float side=edge%2==0?-1.:1.;
+  vec3 p;
+  if(edge<8){
+    // Head and jacket stay legible even when the walker is seen in profile.
+    int i=(edge+end)%4;
+    float x=i<2?-1.:1.;
+    bool upper=i==1 || i==2;
+    p=edge<4?vec3(.08,upper?1.98:1.63,x*.16):vec3(upper?.06:0.,upper?1.57:.97,x*(upper?.23:.16));
+    p.y+=bob;
+  } else {
+    // Plant one foot while the other swings through.
+    float stepTime=fract(phase+(side>0.?.5:0.));
+    float lift=max(0.,-sin(6.283*stepTime));
+    float strideX=.38-1.52*min(stepTime,1.-stepTime);
+    int joint=(edge/2)%2+end;
+    if(joint>0)right=vec2(-heading.y,heading.x);
+    if(edge<12){
+      vec2 hip=vec2(0.,.97+bob), foot=vec2(strideX,.02+.2*lift);
+      vec2 knee=mix(hip,foot,.5)+vec2(.08+.19*lift,0.);
+      p=vec3(joint==0?hip:joint==1?knee:foot,side*.12);
+    } else {
+      p=vec3(float[3](.06,-strideX*.5,-strideX+.09)[joint],1.57+bob-.32*float(joint),side*.23);
+    }
+  }
+  p.xz=heading*p.x+right*p.z;
+  return p;
+}
+
+void activity(float slot){
+  vec3 center=wrap(blockCenter(mod(slot,128.)));
+  float group=floor(slot/128.);
+  float blockRange=length(center);
+  float visibility=1.-smoothstep(189.,224.,blockRange);
+  if(visibility==0.)return;
+  if(group<5. && length(center-vec3(0,97,0))>156.)return;
+  float id=building(center);
+  float seed=hash(id*5.5+group*13.1);
+  int edge=gl_VertexID%32/2;
+  int end=gl_VertexID%2;
+  float f=float(end);
+  vec3 p;
+  ink=.78;
+  if(group<7.){
+    float dir=mod(group,2.)*2.-1.;
+    float travel=time*(1.35+seed*.63);
+    vec2 heading;
+    if(group<5.){
+      // Follow the pavement around the block, outside the traffic lanes.
+      float r=19.+dir*.65;
+      float lengthSide=2.*r+3.141593;
+      float path=seed*4.+dir*travel/lengthSide;
+      float along=fract(path)*lengthSide;
+      mat2 side=turn(floor(path)*1.570796);
+      mat2 corner=turn(.5*max(0.,along-2.*r));
+      center.xz+=side*(vec2(min(along-r,r),-r)+corner*vec2(0,-2));
+      center.y-=97.;
+      heading=side*corner*vec2(dir,0.);
+    } else {
+      if(!hasBridge(id))return;
+      ink*=smoothstep(24.,66.,blockRange);
+      float start=span(id), stop=60.-span(building(center+vec3(60,0,0)));
+      float x=mod(seed*(stop-start)+dir*travel,stop-start);
+      ink*=smoothstep(0.,2.,min(x,stop-start-x));
+      center+=vec3(start+x,deck(id),.5*dir);
+      heading=vec2(dir,0.);
+    }
+    if(length(center)>124. || view(center).z<1.)return;
+    float scale=.94+.2*seed;
+    p=walker(edge,end,travel/scale+seed*7.,heading)*scale;
+  } else if(group==7.){
+    // A glass lift on the outside of selected towers, pausing at each end.
+    if(seed>.44)return;
+    float top=terrace(id)-10.;
+    float y=mix(-95.,top,smoothstep(-.85,.85,sin(time*.32+id)));
+    float x=edge%2==0?-1.:1.;
+    center+=vec3(0,y,-span(id)-1.5);
+    if(edge<12){
+      int k=(edge+(edge<8?end:0))%4;
+      p=vec3(k<2?-1.5:1.5,edge<8?(edge<4?-2.:2.):4.*f-2.,k==1 || k==2?1.2:-1.2);
+    } else if(edge<14){
+      p=vec3(x*1.35,mix(-97.,top,f)-y,1.2);
+      ink=.16;
+    } else p=vec3(3.*f-1.5,x*1.45,-1.2);
+    ink*=.72*smoothstep(24.,66.,blockRange);
+  } else {
+    // Four birds bank together above the roofline.
+    if(seed>.14)return;
+    float bird=floor(float(edge)/4.);
+    float angle=time*.24+id-.08*bird;
+    float wing=float(edge%4+end)-2.;
+    vec2 orbit=vec2(cos(angle),sin(angle));
+    center.xz+=orbit*(27.+bird*2.);
+    center.y+=height(id)-78.+4.*sin(angle*3.)+bird;
+    p.xz=orbit*wing*.85-orbit.yx*vec2(-1,1)*abs(wing)*.32;
+    p.y=abs(wing)*(.15+.37*sin(7.*time+bird))+(abs(wing)==1.?.32:0.);
+    ink=.48;
+  }
+  float range=length(center);
+  ink*=visibility*smoothstep(9.,24.,range)*(1.-smoothstep(54.,124.,range))*(1.-smoothstep(.2,.9,boost));
+  vec3 d=view(center+p);
+  gl_Position=vec4(d.xy*lens,d.z-2.,d.z);
+  symbol=0.;
+}
+
 vec3 city(float id, float strand, float h, float t) {
   vec2 block=lot(id);
   float pulse=sin(h*8.-t*1.6+id);
@@ -246,6 +356,7 @@ void main(){
   if(passId==1){skyline(mod(layer,128.));return;}
   if(passId==2){traffic(layer);return;}
   if(passId==3){rain(layer);return;}
+  if(passId==4){activity(float(gl_VertexID/32));return;}
   int id=gl_VertexID*stride;
   float row=float(id/320);
   float k=float(id%320);
@@ -387,7 +498,7 @@ in float ink, symbol;
 in vec2 trail;
 out vec4 color;
 void main(){
-  bool outline=passId==1 || passId==2;
+  bool outline=passId==1 || passId==2 || passId==4;
   bool blue=light!=(outline && symbol<0.);
   color=vec4(blue?vec3(18./255.,0,1):vec3(1),ink);
   if(outline)return;

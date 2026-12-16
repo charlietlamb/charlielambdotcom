@@ -204,6 +204,10 @@ export function fly(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
     gl.drawArraysInstanced(gl.LINES, 0, 48, 128 * 4);
     gl.uniform1i(pass, 3);
     gl.drawArraysInstanced(gl.POINTS, 0, 24, 128);
+    if (streaks < 0.9) {
+      gl.uniform1i(pass, 4);
+      gl.drawArrays(gl.LINES, 0, 32 * 128 * 9);
+    }
   }
   frame = requestAnimationFrame(draw);
   return () => {
