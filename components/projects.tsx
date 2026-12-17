@@ -54,7 +54,7 @@ const PROJECTS = [
   {
     slug: "ferix",
     name: "Ferix",
-    description: "Discover and share agent skills",
+    description: "Discover and share agent skills, subagents, and rules",
     website: "https://www.ferix.ai",
     public: true,
     icon: (
