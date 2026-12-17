@@ -1,11 +1,11 @@
 import {
   ArrowUpRightIcon,
   GitCommitIcon,
-  PackageIcon,
   StarIcon,
   TerminalWindowIcon,
 } from "@phosphor-icons/react/ssr";
 import { AvazalIcon } from "@/components/icons/avazal-icon";
+import { FerixIcon } from "@/components/icons/ferix-icon";
 import { GitHubIcon } from "@/components/icons/github-icon";
 import { SphynxIcon } from "@/components/icons/sphynx-icon";
 
@@ -54,14 +54,11 @@ const PROJECTS = [
   {
     slug: "ferix",
     name: "Ferix",
-    description: "Discover and share agent skills, subagents, and rules",
+    description: "Discover and share agent skills",
     website: "https://www.ferix.ai",
     public: true,
     icon: (
-      <PackageIcon
-        weight="fill"
-        className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
-      />
+      <FerixIcon className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
     ),
   },
 ] as const;

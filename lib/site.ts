@@ -42,7 +42,7 @@ export const SITE_PROJECTS = [
   {
     slug: "ferix",
     name: "Ferix",
-    description: "Discover and share agent skills, subagents, and rules",
+    description: "Discover and share agent skills",
     website: "https://www.ferix.ai",
     repo: "ferix",
   },
