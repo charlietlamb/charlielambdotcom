@@ -22,7 +22,7 @@ const PROJECTS = [
     name: "Avazal",
     description: "The agentic workspace for engineering teams",
     website: "https://avazal.com",
-    public: false,
+    public: true,
     icon: (
       <AvazalIcon className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
     ),
@@ -64,6 +64,9 @@ const PROJECTS = [
 ] as const;
 
 const QUERY = `query {
+  avazal: repository(owner: "charlietlamb", name: "avazal") {
+    stargazerCount defaultBranchRef { target { ... on Commit { history { totalCount } } } }
+  }
   sphynx: repository(owner: "charlietlamb", name: "sphynx") {
     stargazerCount defaultBranchRef { target { ... on Commit { history { totalCount } } } }
   }

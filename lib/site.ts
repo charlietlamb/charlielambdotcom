@@ -22,7 +22,7 @@ export const SITE_PROJECTS = [
     name: "Avazal",
     description: "The agentic workspace for engineering teams",
     website: "https://avazal.com",
-    repo: null,
+    repo: "avazal",
   },
   {
     slug: "sphynx",
