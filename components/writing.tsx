@@ -1,15 +1,25 @@
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ssr";
-import { AutumnIcon } from "@/components/icons/autumn-icon";
+import { AutumnLeafIcon } from "@/components/icons/autumn-icon";
+import { EssayIcon } from "@/components/icons/essay-icon";
 
 const POSTS = [
   {
+    title: "Software is solved, moving onto harder problems",
+    publication: "Essay",
+    icon: EssayIcon,
+    href: "/writing/software-is-solved",
+    publishedAt: "2026-12-19",
+  },
+  {
     title: "Redesigning Autumn in 3 days",
     publication: "Autumn",
-    icon: AutumnIcon,
+    icon: AutumnLeafIcon,
     href: "https://useautumn.com/blog/redesigning-autumn-in-3-days",
     publishedAt: "2026-11-24",
   },
 ] as const;
+
+const EXTERNAL = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
   month: "short",
@@ -26,8 +36,7 @@ export function Writing() {
           <li key={post.href}>
             <a
               href={post.href}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...(post.href.startsWith("http") ? EXTERNAL : {})}
               className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3"
             >
               <span className="flex min-w-0 items-center gap-3">

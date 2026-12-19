@@ -6,7 +6,7 @@ export const SITE = {
   email: "charlielamb20@icloud.com",
   github: "charlietlamb",
   intro:
-    "London based software engineer, working as a founding engineer at Autumn. I like writing strict, clean TypeScript with tools like Effect, Bun, and Zod - the stronger the types, the better.",
+    "London based software engineer, working as a founding engineer at Autumn. I like thinking about complex problems that can be solved at scale with agents.",
 } as const;
 
 export const STACK = [
@@ -49,6 +49,13 @@ export const SITE_PROJECTS = [
 ] as const;
 
 export const POSTS = [
+  {
+    slug: "software-is-solved",
+    title: "Software is solved, moving onto harder problems",
+    publication: "Essay",
+    href: "/writing/software-is-solved",
+    publishedAt: "2026-12-19",
+  },
   {
     slug: "redesigning-autumn-in-3-days",
     title: "Redesigning Autumn in 3 days",

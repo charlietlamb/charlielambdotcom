@@ -1,8 +1,4 @@
 import { AutumnIcon } from "@/components/icons/autumn-icon";
-import { BunIcon } from "@/components/icons/bun-icon";
-import { EffectIcon } from "@/components/icons/effect-icon";
-import { TypeScriptIcon } from "@/components/icons/typescript-icon";
-import { ZodIcon } from "@/components/icons/zod-icon";
 import { ShellTrigger } from "@/components/shell/shell-trigger";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ToolLink } from "@/components/tool-link";
@@ -26,37 +22,8 @@ export function Header() {
           icon={AutumnIcon}
           suffix="."
         />{" "}
-        I like writing strict, clean{" "}
-        <ToolLink
-          backgroundTint="typescript"
-          href="https://www.typescriptlang.org"
-          label="TypeScript"
-          icon={TypeScriptIcon}
-        />{" "}
-        with tools like{" "}
-        <ToolLink
-          backgroundTint="effect"
-          href="https://effect.website"
-          label="Effect"
-          icon={EffectIcon}
-          suffix=","
-        />{" "}
-        <ToolLink
-          backgroundTint="bun"
-          href="https://bun.sh"
-          label="Bun"
-          icon={BunIcon}
-          suffix=","
-        />{" "}
-        and{" "}
-        <ToolLink
-          backgroundTint="zod"
-          href="https://zod.dev"
-          label="Zod"
-          icon={ZodIcon}
-          suffix=" - the"
-        />{" "}
-        stronger the types, the better.
+        I like thinking about complex problems that can be solved at scale with
+        agents.
       </p>
     </header>
   );
