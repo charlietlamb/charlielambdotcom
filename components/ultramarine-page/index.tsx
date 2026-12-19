@@ -58,7 +58,7 @@ export function UltramarinePage({ running }: { running: boolean }) {
       <canvas
         ref={ref}
         className="absolute inset-0 invisible data-ready:visible size-full cursor-crosshair touch-none [image-rendering:pixelated]"
-        aria-label="Skyline. Hold and drag to fly. WASD to move, arrow keys to look, Q and E to descend and climb, Shift to boost, R to reset. Press M or touch with two fingers to toggle sound."
+        aria-label="Skyline. Hold and drag to fly. WASD to move, arrow keys to look, Q and E to descend and climb, Shift to boost, R to reset. Fly through rings to cross worlds. Press F for folded space, 1 through 9 or double-tap to change scenes, 0 for the original. Press M or touch with two fingers to toggle sound."
       />
     </main>
   );

@@ -1,8 +1,10 @@
 import { isUltramarine } from "@/lib/ultramarine";
 import { atlas, PERIOD } from "./city";
+import { cross, foldMode } from "./fold";
 import { scenery } from "./scenery";
 import { fragment, vertex } from "./shaders";
 import { ambience } from "./sound";
+import { screen, worlds } from "./variations";
 
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
@@ -14,11 +16,19 @@ export async function prepare(canvas: HTMLCanvasElement) {
     depth: false,
   });
   if (!gl) throw Error("WebGL 2 unavailable");
+  const [background, city] = await Promise.all([
+    link(gl, screen, worlds),
+    link(gl, vertex, fragment),
+  ]);
+  return () => fly(canvas, gl, city, background);
+}
+
+async function link(gl: WebGL2RenderingContext, vert: string, frag: string) {
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const program = gl.createProgram();
-  for (const source of [vertex, fragment]) {
+  for (const source of [vert, frag]) {
     const shader = gl.createShader(
-      source === vertex ? gl.VERTEX_SHADER : gl.FRAGMENT_SHADER,
+      source === vert ? gl.VERTEX_SHADER : gl.FRAGMENT_SHADER,
     );
     if (!shader) throw Error("Shader unavailable");
     gl.shaderSource(shader, source);
@@ -34,15 +44,15 @@ export async function prepare(canvas: HTMLCanvasElement) {
     await new Promise(requestAnimationFrame);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program) ?? "");
-  return () => fly(canvas, gl, program);
+  return program;
 }
 
 function fly(
   canvas: HTMLCanvasElement,
   gl: WebGL2RenderingContext,
   program: WebGLProgram,
+  background: WebGLProgram,
 ) {
-  gl.useProgram(program);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   const texture = gl.createTexture();
@@ -51,6 +61,14 @@ function fly(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
+  const location = (name: string) => gl.getUniformLocation(background, name);
+  const viewSize = location("resolution"),
+    angle = location("look"),
+    eye = location("eye"),
+    sceneTime = location("time"),
+    room = location("room"),
+    variation = location("mode"),
+    surgeLevel = location("boost");
   const world = scenery();
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -93,7 +111,39 @@ function fly(
     lastX = 0,
     lastY = 0,
     held = 0;
+  let space = 0,
+    mode = 0,
+    tapped = -Infinity;
   let stillTheme: boolean | undefined;
+  function resetView() {
+    const vault = mode === foldMode;
+    space = vault ? 2 : 0;
+    x = vault ? -1.55 : 0;
+    y = vault ? 73.45 : 72;
+    z = vault ? -23.75 : 0;
+    yaw = pitch = 0;
+  }
+  function select(next: number) {
+    if (mode === next) return;
+    mode = next;
+    resetView();
+    // biome-ignore lint/correctness/useHookAtTopLevel: WebGL program binding
+    gl.useProgram(next ? background : program);
+    if (next) gl.uniform1i(variation, next);
+    stillTheme = undefined;
+  }
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerType !== "touch" || e.pointerId !== pointer || held > 0.24)
+        return;
+      if (e.timeStamp - tapped < 320) {
+        select(mode === foldMode ? 1 : mode === 0 ? foldMode : (mode + 1) % 10);
+        tapped = -Infinity;
+      } else tapped = e.timeStamp;
+    },
+    { signal },
+  );
   let sound: ReturnType<typeof ambience> | undefined;
   function silence() {
     sound?.stop();
@@ -134,6 +184,7 @@ function fly(
     world.reset();
     pointer = undefined;
     held = speed = boost = rush = gear = 0;
+    if (mode) return;
     gl.uniform1f(launch, 0);
     gl.uniform2f(cursor, 0, 0);
   }
@@ -148,11 +199,12 @@ function fly(
         e.ctrlKey
       )
         return;
+      if (/^Digit[0-9]$/.test(e.code)) select(Number(e.code.at(-1)));
+      if (e.code === "KeyF") select(foldMode);
       if (e.code === "KeyM" && !e.repeat) toggleSound();
       if (e.code === "KeyR") {
         clear();
-        x = z = yaw = pitch = 0;
-        y = 72;
+        resetView();
       }
       if (e.code.startsWith("Arrow")) e.preventDefault();
       keys.add(e.code);
@@ -175,7 +227,7 @@ function fly(
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      if (!reduced.matches)
+      if (!mode && !reduced.matches)
         gl.uniform2f(
           cursor,
           (e.clientX * canvas.width) / canvas.clientWidth,
@@ -191,9 +243,13 @@ function fly(
     },
     { signal },
   );
-  canvas.addEventListener("pointerleave", () => gl.uniform2f(cursor, 0, 0), {
-    signal,
-  });
+  canvas.addEventListener(
+    "pointerleave",
+    () => {
+      if (!mode) gl.uniform2f(cursor, 0, 0);
+    },
+    { signal },
+  );
   canvas.addEventListener(
     "lostpointercapture",
     () => {
@@ -223,7 +279,8 @@ function fly(
       if (sampleTime > 0.61) spacing = Math.min(8, spacing * 2);
       samples = sampleTime = 0;
     }
-    const pixel = Math.max(1, Math.round(canvas.clientWidth / 800));
+    const target = !mode || spacing === 2 ? 800 : spacing === 1 ? 1040 : 540;
+    const pixel = Math.max(1, Math.round(canvas.clientWidth / target));
     const width = Math.ceil(canvas.clientWidth / pixel),
       height = Math.ceil(canvas.clientHeight / pixel);
     if (canvas.width !== width || canvas.height !== height) {
@@ -251,20 +308,39 @@ function fly(
     const climb = axis("KeyE", "KeyQ");
     const moving = thrust || strafe || climb;
     const nextGear = moving ? (shift ? 2 : 1) : 0;
-    if (nextGear > gear && !reduced.matches) gl.uniform1f(launch, elapsed);
+    if (!mode && nextGear > gear && !reduced.matches)
+      gl.uniform1f(launch, elapsed);
     gear = nextGear;
     const surge = shift && moving ? 1 : clamp((held - 0.3) * 0.36, 0, 0.42);
     boost += (surge - boost) * (1 - Math.exp(-dt * (shift ? 22 : 13)));
     speed += (thrust - speed) * (1 - Math.exp(-dt * (shift ? 24 : 15)));
     const pace = 112 + boost * (680 - 112);
-    const step = dt * pace;
+    const step = dt * pace * (mode === foldMode ? 0.045 : 1);
+    const ox = x,
+      oy = y,
+      oz = z;
     const forward = speed * Math.cos(pitch);
     x += step * (forward * Math.sin(yaw) + strafe * Math.cos(yaw));
     z += step * (forward * Math.cos(yaw) - strafe * Math.sin(yaw));
     y += step * (speed * Math.sin(pitch) + climb);
+    if (mode === foldMode) {
+      if (moving || speed)
+        space = cross(space, [ox, oy - 72, oz], [x, y - 72, z]);
+      gl.uniform1i(room, space);
+    }
     rush += (Number(!!moving) - rush) * (1 - Math.exp(-dt * 10));
     const streaks = reduced.matches ? 0 : rush * 0.32 + boost * 0.68;
     if (!reduced.matches) elapsed += dt * (1 + streaks * 0.65);
+    if (mode !== 0) {
+      gl.uniform2f(viewSize, width, height);
+      gl.uniform2f(angle, yaw, pitch);
+      gl.uniform3f(eye, x, y - 72, z);
+      gl.uniform1f(sceneTime, elapsed);
+      gl.uniform1f(surgeLevel, streaks);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      sound?.update(y, streaks, Infinity, 0);
+      return;
+    }
     const focal = Math.min(1.53 * height, 1.58 * width) / (1 + streaks * 0.43);
     gl.uniform2f(resolution, width, height);
     gl.uniform2f(lens, focal / width, focal / height);
@@ -358,6 +434,7 @@ function fly(
     }
     gl.disableVertexAttribArray(1);
   }
+  select(foldMode);
   clear();
   draw(previous);
   canvas.dataset.ready = "";

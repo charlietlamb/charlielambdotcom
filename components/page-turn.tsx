@@ -186,13 +186,8 @@ function paintFold(
     corner: corner(),
     tip,
     flap: shapes.flap,
-    time: sheetTime(),
   });
   return shapes.covered;
-}
-
-function sheetTime() {
-  return prefersReducedMotion() ? 0 : performance.now() / 1000;
 }
 
 function markPreviewTheme(
@@ -340,14 +335,6 @@ export function PageTurn() {
     };
     refresh();
     const observer = new MutationObserver(refresh);
-    let idleFrame = 0;
-    const animateSheet = () => {
-      if (!state.frame && !prefersReducedMotion()) {
-        paintFold(previewRef.current, sheetRef.current, state.tip);
-      }
-      idleFrame = requestAnimationFrame(animateSheet);
-    };
-    idleFrame = requestAnimationFrame(animateSheet);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "data-ultramarine"],
@@ -377,7 +364,6 @@ export function PageTurn() {
       window.removeEventListener("blur", abandonGesture);
       window.removeEventListener("scroll", realign);
       cancelAnimationFrame(state.frame);
-      cancelAnimationFrame(idleFrame);
     };
   }, []);
 
@@ -481,7 +467,7 @@ export function PageTurn() {
       >
         <canvas
           ref={sheetRef}
-          className="absolute top-0 left-0 border-0 border-background text-(--page-under) [image-rendering:pixelated]"
+          className="absolute top-0 left-0 border-0 border-background text-(--page-under)"
         />
       </div>
       <button
